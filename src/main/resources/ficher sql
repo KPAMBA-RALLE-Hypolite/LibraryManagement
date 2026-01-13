@@ -1,4 +1,4 @@
-CREATE DATABASE bibliotheque;
+CREATE DATABASE bibliotheque_db;
 
 -- Table livres
 CREATE TABLE livres (

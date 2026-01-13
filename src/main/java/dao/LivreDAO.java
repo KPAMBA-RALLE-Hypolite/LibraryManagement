@@ -1,40 +1,46 @@
 package dao;
 
 import model.Livre;
-import dao.DatabaseConnection;
-import java.sql.*;
+
 import java.util.ArrayList;
 import java.util.List;
 
+import java.sql.*;
+
+
 public class LivreDAO {
+
+    // Ajouter un livre
     public void ajouterLivre(Livre livre) {
-        String sql = "INSERT INTO livres (titre, auteur, categorie, nombre_exemplaires) VALUES (?, ?, ?, ?)";
+        String sql = "INSERT INTO livres(titre, auteur, categorie, nombre_exemplaires) VALUES (?, ?, ?, ?) RETURNING id";
         try (Connection conn = DatabaseConnection.getConnection();
-             PreparedStatement stmt = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+             PreparedStatement pst = conn.prepareStatement(sql)) {
 
-            stmt.setString(1, livre.getTitre());
-            stmt.setString(2, livre.getAuteur());
-            stmt.setString(3, livre.getCategorie());
-            stmt.setInt(4, livre.getNombreExemplaires());
-            stmt.executeUpdate();
+            pst.setString(1, livre.getTitre());
+            pst.setString(2, livre.getAuteur());
+            pst.setString(3, livre.getCategorie());
+            pst.setInt(4, livre.getNombreExemplaires());
 
-            ResultSet rs = stmt.getGeneratedKeys();
+            ResultSet rs = pst.executeQuery();
             if (rs.next()) {
-                livre.setId(rs.getInt(1));
+                livre.setId(rs.getInt("id")); // récupère l'ID généré
             }
+
         } catch (SQLException e) {
             e.printStackTrace();
         }
     }
 
-    public List<Livre> rechercherParTitre(String titre) {
+    // Rechercher par titre
+    public List<Livre> rechercherParTitre(String motCle) {
         List<Livre> resultats = new ArrayList<>();
-        String sql = "SELECT * FROM livres WHERE LOWER(titre) LIKE LOWER(?)";
+        String sql = "SELECT * FROM livres WHERE titre ILIKE ?"; // ILIKE = insensible à la casse
         try (Connection conn = DatabaseConnection.getConnection();
-             PreparedStatement stmt = conn.prepareStatement(sql)) {
+             PreparedStatement pst = conn.prepareStatement(sql)) {
 
-            stmt.setString(1, "%" + titre + "%");
-            ResultSet rs = stmt.executeQuery();
+            pst.setString(1, "%" + motCle + "%");
+            ResultSet rs = pst.executeQuery();
+
             while (rs.next()) {
                 Livre l = new Livre(
                         rs.getInt("id"),
@@ -45,9 +51,11 @@ public class LivreDAO {
                 );
                 resultats.add(l);
             }
+
         } catch (SQLException e) {
             e.printStackTrace();
         }
         return resultats;
     }
 }
+

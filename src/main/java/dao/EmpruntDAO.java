@@ -1,53 +1,55 @@
 package dao;
 
 import model.Emprunt;
-import dao.DatabaseConnection;
 import java.sql.*;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
 public class EmpruntDAO {
+
+    // Enregistrer un emprunt
     public void enregistrerEmprunt(Emprunt emprunt) {
-        String sql = "INSERT INTO emprunts (membre_id, livre_id, date_emprunt, date_retour_prevue) VALUES (?, ?, ?, ?)";
+        String sql = "INSERT INTO emprunts(membre_id, livre_id, date_emprunt, date_retour_prevue) " +
+                "VALUES (?, ?, ?, ?) RETURNING id";
         try (Connection conn = DatabaseConnection.getConnection();
-             PreparedStatement stmt = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+             PreparedStatement pst = conn.prepareStatement(sql)) {
 
-            stmt.setInt(1, emprunt.getMembreId());
-            stmt.setInt(2, emprunt.getLivreId());
-            stmt.setDate(3, Date.valueOf(emprunt.getDateEmprunt()));
-            stmt.setDate(4, Date.valueOf(emprunt.getDateRetourPrevue()));
-            stmt.executeUpdate();
+            pst.setInt(1, emprunt.getMembreId());
+            pst.setInt(2, emprunt.getLivreId());
+            pst.setDate(3, Date.valueOf(emprunt.getDateEmprunt()));
+            pst.setDate(4, Date.valueOf(emprunt.getDateRetourPrevue()));
 
-            ResultSet rs = stmt.getGeneratedKeys();
+            ResultSet rs = pst.executeQuery();
             if (rs.next()) {
-                emprunt.setIdEmprunt(rs.getInt(1));
+                emprunt.setIdEmprunt(rs.getInt("id")); // récupère l'ID généré
             }
+
         } catch (SQLException e) {
             e.printStackTrace();
         }
     }
 
+    // Obtenir les emprunts en retard
     public List<Emprunt> getEmpruntsEnRetard() {
         List<Emprunt> retards = new ArrayList<>();
-        String sql = "SELECT id, membre_id, livre_id, date_emprunt, date_retour_prevue " +
-                     "FROM emprunts " +
-                     "WHERE date_retour_effective IS NULL AND date_retour_prevue < CURRENT_DATE";
-        try (Connection conn = DatabaseConnection.getConnection();
-             PreparedStatement stmt = conn.prepareStatement(sql);
-             ResultSet rs = stmt.executeQuery()) {
+        String sql = "SELECT * FROM emprunts WHERE date_retour_prevue < CURRENT_DATE AND date_retour_effective IS NULL";
 
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement pst = conn.prepareStatement(sql)) {
+
+            ResultSet rs = pst.executeQuery();
             while (rs.next()) {
                 Emprunt e = new Emprunt(
-                        rs.getInt("id"),
                         rs.getInt("membre_id"),
                         rs.getInt("livre_id"),
                         rs.getDate("date_emprunt").toLocalDate(),
-                        rs.getDate("date_retour_prevue").toLocalDate(),
-                        null  // dateRetourEffective = null (pas encore retourné)
+                        rs.getDate("date_retour_prevue").toLocalDate()
                 );
+                e.setIdEmprunt(rs.getInt("id"));
                 retards.add(e);
             }
+
         } catch (SQLException e) {
             e.printStackTrace();
         }
